@@ -6,7 +6,7 @@
  * directly in wrangler.jsonc: "main": "vinext/server/app-router-entry"
  */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
-import type { ImageConfig } from "vinext/server/image-optimization";
+import { i18n } from "../src/lib/i18n/config";
 import handler from "vinext/server/app-router-entry";
 
 interface WorkerFetcher {
@@ -14,6 +14,7 @@ interface WorkerFetcher {
 }
 
 interface Env {
+  VERSION?: { id: string };
   ASSETS: WorkerFetcher;
   IMAGES: {
     input(stream: ReadableStream): {
@@ -29,11 +30,37 @@ interface ExecutionContext {
   passThroughOnException(): void;
 }
 
-// Image security config. SVG sources with .svg extension auto-skip the
-// optimization endpoint on the client side (served directly, no proxy).
-// To route SVGs through the optimizer (with security headers), set
-// dangerouslyAllowSVG: true in next.config.js and uncomment below:
-// const imageConfig: ImageConfig = { dangerouslyAllowSVG: true };
+function isPublicHome(request: Request, url: URL): boolean {
+  if (request.method !== "GET" || url.search || !i18n.locales.some(locale => url.pathname === `/${locale}`)) return false;
+  if (!request.headers.get("accept")?.includes("text/html")) return false;
+  // The language redirect sets NEXT_LOCALE. Only the explicit path controls these pages.
+  const cookie = request.headers.get("cookie");
+  if (cookie && !/^NEXT_LOCALE=[a-z-]+$/.test(cookie)) return false;
+  return !Array.from(request.headers.keys()).some(name =>
+    /^(authorization$|range$|rsc$|next-|x-vinext-|x-middleware-|x-original-url$)/i.test(name)
+  );
+}
+
+async function publicHome(url: URL, env: Env, ctx: ExecutionContext, version: string): Promise<Response> {
+  // Construct a canonical request so visitor headers cannot affect shared HTML.
+  const document = new Request(url, { headers: { accept: "text/html" } });
+  const key = new Request(`${url.href}?__home_build=${version}`);
+  const cache = (caches as CacheStorage & { default: Cache }).default;
+  const hit = await cache.match(key);
+  const response = hit ?? await handler.fetch(document, env, ctx);
+  if (!hit) {
+    if (response.status !== 200 || !response.headers.get("content-type")?.startsWith("text/html")
+      || response.headers.has("set-cookie") || response.headers.get("vary") === "*"
+      || /private|no-store/i.test(response.headers.get("cache-control") ?? "")) return response;
+    const entry = new Response(response.clone().body, response);
+    entry.headers.set("cache-control", "public, max-age=3600");
+    ctx.waitUntil(cache.put(key, entry).catch(() => console.warn("Home cache write failed")));
+  }
+  const page = new Response(response.body, response);
+  page.headers.set("cache-control", "private, no-cache");
+  page.headers.set("x-home-cache", hit ? "HIT" : "MISS");
+  return page;
+}
 
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -51,6 +78,22 @@ const worker = {
           return result.response();
         },
       }, allowedWidths);
+    }
+
+    if (request.method === "GET" || request.method === "HEAD") {
+      // Assets are served first in production. Resolve legacy browser probes
+      // without sending missing files through the application router.
+      const icon = /^\/apple-touch-icon(?:-\d+x\d+)?(?:-precomposed)?\.png$/i.test(url.pathname)
+        ? "/icons/apple-touch-icon.png"
+        : url.pathname === "/favicon.png" ? "/icons/icon-192x192.png" : null;
+      if (icon || (/\.(?:css|png|ico|jpe?g|webp|svg|woff2?)$/i.test(url.pathname) && !url.pathname.startsWith("/api/"))) {
+        if (icon) url.pathname = icon;
+        return env.ASSETS.fetch(new Request(url, { method: request.method }));
+      }
+    }
+
+    if (env.VERSION?.id && isPublicHome(request, url)) {
+      return publicHome(url, env, ctx, env.VERSION.id);
     }
 
     // Delegate everything else to vinext, forwarding ctx so that

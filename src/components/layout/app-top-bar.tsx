@@ -90,7 +90,7 @@ export function AppTopBar({
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                         <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                            <Link href={feedbackHref} target={isDesktopPage ? '_blank' : undefined} rel={isDesktopPage ? 'noopener noreferrer' : undefined} aria-label={dict.feedback.triggerButton}>
+                            <Link prefetch={false} href={feedbackHref} target={isDesktopPage ? '_blank' : undefined} rel={isDesktopPage ? 'noopener noreferrer' : undefined} aria-label={dict.feedback.triggerButton}>
                                 <MessageSquare className="h-4 w-4" />
                                 <span className="sr-only">{dict.feedback.triggerButton}</span>
                             </Link>
@@ -151,7 +151,7 @@ export function AppTopBar({
                             </a>
                         </Button>
                         <Button variant="ghost" size="sm" asChild>
-                            <Link href={feedbackHref} target={isDesktopPage ? '_blank' : undefined} rel={isDesktopPage ? 'noopener noreferrer' : undefined} className="flex items-center gap-1">
+                            <Link prefetch={false} href={feedbackHref} target={isDesktopPage ? '_blank' : undefined} rel={isDesktopPage ? 'noopener noreferrer' : undefined} className="flex items-center gap-1">
                                 <MessageSquare className="h-4 w-4" />
                                 <span>{dict.feedback.triggerButton}</span>
                             </Link>

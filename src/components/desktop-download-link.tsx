@@ -16,7 +16,7 @@ export function DesktopDownloadLink({ source, onClick }: DesktopDownloadLinkProp
 
     return (
         <Button size={source === 'top_bar' ? 'sm' : 'default'} className={source === 'mobile_menu' ? 'w-full justify-start' : undefined} asChild>
-            <Link href={`/${locale}/desktop?source=${source}`} target="_blank" rel="noopener noreferrer" onClick={onClick}>
+            <Link prefetch={false} href={`/${locale}/desktop?source=${source}`} target="_blank" rel="noopener noreferrer" onClick={onClick}>
                 <MonitorDown data-icon="inline-start" aria-hidden="true" />
                 {dict.trigger}
             </Link>

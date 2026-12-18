@@ -6,6 +6,7 @@
     "nodejs_compat"
   ],
   "main": "./worker/index.ts",
+  "version_metadata": { "binding": "VERSION" },
   "assets": {
     "directory": "dist/client",
     "not_found_handling": "none",

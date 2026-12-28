@@ -29,13 +29,20 @@ export async function generateStaticParams() {
     return i18n.locales.map((locale) => ({ locale }))
 }
 
+function requireLocale(locale: string): Locale {
+    if (!hasLocale(routing.locales, locale)) {
+        notFound()
+    }
+    return locale
+}
+
 // 动态生成 metadata
 export async function generateMetadata({
     params,
 }: {
-    params: Promise<{ locale: Locale }>
+    params: Promise<{ locale: string }>
 }): Promise<Metadata> {
-    const { locale } = await params
+    const locale = requireLocale((await params).locale)
     const dict = await getMessages({ locale }) as Dictionary
     const localeUrl = buildLocaleUrl(locale)
     const publicDescription = resolvePublicMetadataDescription(locale)
@@ -131,12 +138,7 @@ export default async function RootLayout({
     children: React.ReactNode;
     params: Promise<{ locale: string }>;
 }>) {
-    const { locale: localeParam } = await params
-    if (!hasLocale(routing.locales, localeParam)) {
-        notFound()
-    }
-
-    const locale = localeParam as Locale
+    const locale = requireLocale((await params).locale)
     setRequestLocale(locale)
     const dict = await getMessages({ locale }) as Dictionary
     const htmlLang = localeToHtmlLang(locale)

@@ -92,6 +92,16 @@ const worker = {
       }
     }
 
+    // Static assets are served before this Worker. Keep missing files and
+    // unmatched API prefixes out of [locale], including on RSC requests.
+    const path = url.pathname.replace(/\.rsc$/, "");
+    const first = path.split("/", 2)[1];
+    const missingFile = first.includes(".") && path !== "/robots.txt" && path !== "/sitemap.xml";
+    const invalidApi = first.startsWith("api") && (first !== "api" || /^\/api\/*$/.test(path));
+    if (missingFile || invalidApi) {
+      return new Response(null, { status: 404 });
+    }
+
     if (env.VERSION?.id && isPublicHome(request, url)) {
       return publicHome(url, env, ctx, env.VERSION.id);
     }

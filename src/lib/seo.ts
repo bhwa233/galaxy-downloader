@@ -52,8 +52,9 @@ const PUBLIC_METADATA_COPY: Record<Locale, { description: string }> = {
     },
 }
 
-export function resolvePublicMetadataDescription(locale: Locale): string {
-    return PUBLIC_METADATA_COPY[locale].description
+export function resolvePublicMetadataDescription(locale: string): string {
+    const supported = i18n.locales.find(candidate => candidate === locale)
+    return PUBLIC_METADATA_COPY[supported ?? i18n.defaultLocale].description
 }
 
 export function localeToHrefLang(locale: Locale): string {
